@@ -252,6 +252,11 @@ runs past 35 minutes is given its limit by the `minutes` input:
   identifier and role: the System volume first with a root snapshot and
   firmlinks, the Data volume first, the largest block size with firmlinks,
   and both empty. Every container stated with no group is to list none.
+  `children` runs the seven named `child-`, each a volume of one-byte files
+  at the root, at a count where the root of a tree the writer builds has one
+  child or, beside it, two: the file-system tree's root over one leaf and
+  over two, the object map's root over one leaf and over two, and the
+  file-system tree's root over one index node, twice, and over two.
   Each such snapshot is to be listed by `diskutil apfs listSnapshots` alone,
   by its name, identifier and transaction, as the one its volume roots to,
   and to mount read-only holding the volume as it was written, in the

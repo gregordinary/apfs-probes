@@ -25,7 +25,9 @@ begin `limit-`; `trees`, those whose first volume holds a tree, whose names
 begin `tree-`; `corpus`, those whose first volume holds a corpus volume,
 whose names begin `corpus-`; `fit`, those sized to the tree they hold,
 whose names begin `fit-`; `root`, those whose volumes have a root snapshot,
-whose names begin `root-`; or names. `verify` checks a
+whose names begin `root-`; `group`, those whose volumes form a volume group,
+whose names begin `group-`; `children`, those of a tree whose root has one
+child or two, whose names begin `child-`; or names. `verify` checks a
 dump against the digests images.json gives it. `control` records what a
 container `newfs_apfs` formatted should report, which is less than an image
 of accept/ states: its identifiers and times are the runner's.
@@ -196,6 +198,8 @@ def select(acc, words):
             want += [n for n in names if n.startswith("root-")]
         elif w == "group":
             want += [n for n in names if n.startswith("group-")]
+        elif w == "children":
+            want += [n for n in names if n.startswith("child-")]
         elif w in names or w in CONTROLS:
             want.append(w)
         else:

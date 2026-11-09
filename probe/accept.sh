@@ -34,7 +34,7 @@
 # acceptutil.py index writes verdicts.json, with the release, at the end. The
 # kernel's APFS messages during the run are kept in system-log.ndjson.
 #
-# Usage: accept.sh OUTDIR [snapname] [few | many | controls | limits | trees | corpus | fit | root | group | NAME...]
+# Usage: accept.sh OUTDIR [snapname] [few | many | controls | limits | trees | corpus | fit | root | group | children | NAME...]
 #   snapname first: the containers under snapname/ instead of accept/, every
 #   one of them, each a volume whose root snapshot's name is 255 bytes or
 #   longer, built by the writer with its bound on that length lifted, to ask
@@ -43,7 +43,8 @@
 #   many, those of more; controls, the newfs_apfs containers; limits, those
 #   whose names begin limit-; trees, those whose names begin tree-; corpus,
 #   those whose names begin corpus-; fit, those whose names begin fit-; root,
-#   those whose names begin root-; group, those whose names begin group-
+#   those whose names begin root-; group, those whose names begin group-;
+#   children, those whose names begin child-
 
 . "$(dirname "$0")/lib.sh" "$1"
 shift

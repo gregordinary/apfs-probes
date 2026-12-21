@@ -33,7 +33,10 @@ mkdir -p "$OUT/tables" "$OUT/bootsectors"
 section env
 step sw_vers 30 sw_vers
 step runner-env 30 sh -c 'env | grep -E "^(ImageOS|ImageVersion|RUNNER_ARCH|RUNNER_LABEL)=" | sort'
-step hdiutil-info 30 hdiutil info
+# hdiutil info lists every image attached on the runner, the system's own
+# among them, so only its first two lines, the framework's and the driver's
+# versions, are kept.
+step hdiutil-version 30 sh -c 'hdiutil info | sed -n 1,2p'
 
 # attach_at NAME IMAGE BLOCK [hdiutil args] : attach_raw, at BLOCK bytes a
 # block where BLOCK is not 512.
@@ -220,6 +223,5 @@ boot exfat 64m newfs_exfat -v PROBE
 
 section index
 step index 120 "$PY" "$PU" index "$OUT"
-step mounts-end 30 mount
 sudo -n chown -R "$(id -u)" "$OUT" 2>/dev/null
 exit 0

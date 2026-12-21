@@ -425,6 +425,24 @@ runs past 35 minutes is given its limit by the `minutes` input:
   what its space manager counts as allocated from the reserves can be read.
   Every file the probe writes is its own generated content.
 
+- `partitions`: the partition maps Apple's tools write, and what macOS reads
+  in each. Each row makes a disk image with `hdiutil create` and one of the
+  layouts MediaKit offers, bare and with an HFS+ volume; with `diskutil
+  partitionDisk` over a blank image attached at 512, 2048 or 4096 bytes a
+  block, as a GUID, MBR or Apple partition map whose partitions hold no file
+  system, leave gaps, are given types, or hold HFS+ and APFS volumes; or with
+  `hdiutil makehybrid` of one text file. Each image is attached read-only at
+  the block size it was made at, and two readings of its map are kept: the
+  media the kernel made of each partition, as the I/O Registry lists them,
+  and MediaKit's, as `hdiutil imageinfo` reports it. An image is kept only
+  where it holds no code: no driver partition, no boot code in a sector
+  shaped like an MBR, and no boot sector at a partition's start. A row
+  refused for boot code alone is made again with those bytes zeroed, and
+  macOS reads the copy again. Of the boot sectors `newfs_msdos` and
+  `newfs_exfat` write over a whole disk, only what their last 66 bytes read
+  as, the four records and signature of an MBR, is kept. `partitions.json`
+  gathers every row.
+
 ## What a run keeps
 
 Each runner's artifact, kept for seven days, holds:
@@ -477,21 +495,22 @@ files comes from two sources:
   `steps.tsv` and the JSON records. To the extent possible under law, this
   repository's authors have waived all copyright and related or neighboring
   rights to this content under CC0-1.0 (`LICENSE-CC0`).
-- **Content from macOS and other tools:** everything else. This includes
-  the container and volume superblocks, object maps, B-trees, checkpoints,
-  space-manager records and snapshot records; the files and extended
-  attributes macOS adds on its own when it mounts a volume or backs up to
-  one, such as the `.Spotlight-V100` and `.fseventsd` folders and Time
-  Machine's attributes; the compressed forms libcompression and `afsctool`,
-  a third-party tool installed from Homebrew, make of this repository's
-  content; and the text macOS tools print, such as `diskutil`, `fsck_apfs`
-  and `apfs_checkseal` listings, kept exactly as printed. This content is
-  not the work of this repository's authors, and none of the repository's
-  licenses applies to it.
+- **Content from macOS and other tools:** everything else. This includes the
+  container and volume superblocks, object maps, B-trees, checkpoints,
+  space-manager records and snapshot records; the partition maps and HFS+
+  volumes Apple's tools write; the files and extended attributes macOS adds on
+  its own when it mounts a volume or backs up to one, such as the
+  `.Spotlight-V100` and `.fseventsd` folders and Time Machine's attributes;
+  the compressed forms libcompression and `afsctool`, a third-party tool
+  installed from Homebrew, make of this repository's content; and the text
+  macOS tools print, such as `diskutil`, `fsck_apfs` and `apfs_checkseal`
+  listings, kept exactly as printed. This content is not the work of this
+  repository's authors, and none of the repository's licenses applies to it.
 
 The release files are published as test data, so that anyone building an
-APFS implementation can check what it reads against what macOS writes. They
-are provided as is, without warranty of any kind.
+APFS implementation, or a reader of partition maps, can check what it reads
+against what macOS writes. They are provided as is, without warranty of any
+kind.
 
 Apple, macOS and APFS are trademarks of Apple Inc. This repository is an
 independent project.

@@ -39,7 +39,9 @@ it holds no code a tool wrote into it, so these are each a reason to refuse:
 
 The partitions are the regions the first KERNEL.json names, the kernel's
 reading at the block size the image was made at, and the ones MediaKit
-names. A reading at another block size can name a region that is no
+names, but for a GUID partition map's protective record, which covers the
+map itself. MediaKit reads an image at 512 bytes a block, so it names the
+protective record of a map made at a larger block as a partition. A reading at another block size can name a region that is no
 partition, such as a GUID partition map's protective record read as an MBR's,
 so the later readings add only the types they name. A refused image's readings are kept with the reasons.
 
@@ -84,6 +86,10 @@ APPLE_TYPES = {
     "apple_apfs",
     "apple_iso",
 }
+
+# The type a GUID partition map's protective record has, as the kernel and
+# MediaKit name it.
+PROTECTIVE = {"0xee", "type ee"}
 
 # Properties that differ between two attaches of the same image.
 VOLATILE = {
@@ -268,6 +274,8 @@ def check(image, mediakit_path, out_path, kernel_paths):
             if count:
                 reasons.append("the driver descriptor record lists %d drivers" % count)
         for offset, length, kind in found:
+            if str(kind).lower() in PROTECTIVE:
+                continue
             f.seek(offset)
             head = f.read(1026)
             if holds_volume(head):

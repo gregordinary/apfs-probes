@@ -428,20 +428,20 @@ runs past 35 minutes is given its limit by the `minutes` input:
 - `partitions`: the partition maps Apple's tools write, and what macOS reads
   in each. Each row makes a disk image with `hdiutil create` and one of the
   layouts MediaKit offers, bare and with an HFS+ volume; with `diskutil
-  partitionDisk` over a blank image attached at 512, 2048 or 4096 bytes a
-  block, as a GUID, MBR or Apple partition map whose partitions hold no file
+  partitionDisk` over a blank image attached at 512, 1024, 2048 or 4096 bytes
+  a block, as a GUID, MBR or Apple partition map whose partitions hold no file
   system, leave gaps, are given types, or hold HFS+ and APFS volumes; or with
   `hdiutil makehybrid` of one text file. Each image is attached read-only at
-  the block size it was made at, and two readings of its map are kept: the
-  media the kernel made of each partition, as the I/O Registry lists them,
-  and MediaKit's, as `hdiutil imageinfo` reports it. An image is kept only
-  where it holds no code: no driver partition, no boot code in a sector
-  shaped like an MBR, and no boot sector at a partition's start. A row
-  refused for boot code alone is made again with those bytes zeroed, and
-  macOS reads the copy again. Of the boot sectors `newfs_msdos` and
-  `newfs_exfat` write over a whole disk, only what their last 66 bytes read
-  as, the four records and signature of an MBR, is kept. `partitions.json`
-  gathers every row.
+  each of those four block sizes in turn, and two readings of its map are
+  kept: the media the kernel made of each partition at each block size, as the
+  I/O Registry lists them, and MediaKit's, as `hdiutil imageinfo` reports it.
+  An image is kept only where it holds no code: no driver partition, no boot
+  code in a sector shaped like an MBR, and no boot sector at a partition's
+  start. A row refused for boot code alone is made again with those bytes
+  zeroed, and macOS reads the copy again. Of the boot sectors `newfs_msdos`
+  and `newfs_exfat` write over a whole disk, only what their last 66 bytes
+  read as, the four records and signature of an MBR, is kept.
+  `partitions.json` gathers every row.
 
 ## What a run keeps
 
@@ -481,8 +481,8 @@ next section.
 
 ## Release files
 
-Each release attaches one archive per probe, holding the files saved from
-runs of this repository's scripts on GitHub-hosted macOS runners: disk
+Each release attaches one archive, holding the files saved from runs of one
+or more of this repository's scripts on GitHub-hosted macOS runners: disk
 images, each step's output, and the records the scripts write about each
 run. The disk images are stored as block dumps (`.bd`), which hold each
 image's nonzero blocks unchanged; `python3 tools/blockdump.py restore

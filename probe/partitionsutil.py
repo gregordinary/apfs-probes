@@ -3,7 +3,7 @@
 
     partitionsutil.py kernel IOREG.plist DEV OUT.json
     partitionsutil.py mediakit IMAGEINFO.plist OUT.json
-    partitionsutil.py check IMAGE KERNEL.json MEDIAKIT.json OUT.json
+    partitionsutil.py check IMAGE MEDIAKIT.json OUT.json KERNEL.json...
     partitionsutil.py redact IMAGE CHECK.json OUT-IMAGE
     partitionsutil.py records IMAGE OUT.json
     partitionsutil.py index OUTDIR
@@ -37,8 +37,8 @@ it holds no code a tool wrote into it, so these are each a reason to refuse:
     entry, an APFS container's superblock, or a sector of the shape above
     with no code in it. A FAT or exFAT boot sector is refused by this rule.
 
-The partitions are the regions either reading names, the kernel's and
-MediaKit's. A refused image's readings are kept with the reasons.
+The partitions are the regions any reading names: the kernel's at each
+block size it was asked at, and MediaKit's. A refused image's readings are kept with the reasons.
 
 `redact` copies an image that check refused for boot code alone, with the
 first 440 bytes of each sector it named zeroed, and exits 0. Those bytes are
@@ -55,8 +55,9 @@ partition tables meets in a boot sector Apple's formatters write. Nothing
 else of the sector is kept.
 
 `index` writes partitions.json from an output directory: one entry per row,
-with how the image was made, the block size it was attached at, both
-readings, the check's verdict and, for a kept image, the dump that holds it.
+with how the image was made, the block size it was made at, the kernel's
+reading at each block size it was asked at, MediaKit's reading, the check's
+verdict and, for a kept image, the dump that holds it.
 """
 
 import hashlib
@@ -78,6 +79,7 @@ APPLE_TYPES = {
     "apple_hfsx",
     "apple_ufs",
     "apple_apfs",
+    "apple_iso",
 }
 
 # Properties that differ between two attaches of the same image.
@@ -188,12 +190,13 @@ def mediakit_entries(mk):
     return entries
 
 
-def regions(kern, mk):
-    """(offset, length, type) for every partition either reading names."""
+def regions(kerns, mk):
+    """(offset, length, type) for every partition any reading names."""
     out = []
-    for p in kern.get("partitions", []):
-        if "Base" in p and "Size" in p:
-            out.append((p["Base"], p["Size"], p.get("Content", "")))
+    for kern in kerns:
+        for p in kern.get("partitions", []):
+            if "Base" in p and "Size" in p:
+                out.append((p["Base"], p["Size"], p.get("Content", "")))
     block = mk.get("block-size", SECTOR)
     for e in mediakit_entries(mk):
         if e.get("partition-synthesized"):
@@ -226,9 +229,11 @@ def opens_cleanly(head):
     return is_mbr_shaped(head[:SECTOR]) and not any(head[:440])
 
 
-def check(image, kernel_path, mediakit_path, out_path):
-    with open(kernel_path) as f:
-        kern = json.load(f)
+def check(image, mediakit_path, out_path, kernel_paths):
+    kerns = []
+    for path in kernel_paths:
+        with open(path) as f:
+            kerns.append(json.load(f))
     with open(mediakit_path) as f:
         mk = json.load(f)
     reasons = []
@@ -241,7 +246,7 @@ def check(image, kernel_path, mediakit_path, out_path):
                 break
             digest.update(chunk)
 
-    types = [p.get("Content", "") for p in kern.get("partitions", [])]
+    types = [p.get("Content", "") for kern in kerns for p in kern.get("partitions", [])]
     types += [e.get("partition-hint", "") for e in mediakit_entries(mk)]
     for t in sorted(set(t for t in types if isinstance(t, str))):
         low = t.lower()
@@ -250,7 +255,7 @@ def check(image, kernel_path, mediakit_path, out_path):
         elif low.startswith("apple_") and low not in APPLE_TYPES:
             reasons.append("Apple partition type %r is not one a disk with no driver carries" % t)
 
-    found = regions(kern, mk)
+    found = regions(kerns, mk)
     volumes = []
     with open(image, "rb") as f:
         first = f.read(SECTOR)
@@ -343,7 +348,7 @@ def read_rows(outdir):
     with open(os.path.join(outdir, "rows.tsv")) as f:
         for line in f:
             name, block, how = line.rstrip("\n").split("\t", 2)
-            rows.append({"name": name, "attach_block": int(block), "how": how})
+            rows.append({"name": name, "block": int(block), "how": how})
     return rows
 
 
@@ -359,7 +364,11 @@ def index(outdir):
     for row in read_rows(outdir):
         n = row["name"]
         tables = os.path.join(outdir, "tables")
-        row["kernel"] = maybe(os.path.join(tables, n + "-kernel.json"))
+        row["kernel"] = {}
+        for name in sorted(os.listdir(tables)):
+            prefix = n + "-kernel-b"
+            if name.startswith(prefix) and name.endswith(".json") and name[len(prefix):-5].isdigit():
+                row["kernel"][name[len(prefix):-5]] = maybe(os.path.join(tables, name))
         row["mediakit"] = maybe(os.path.join(tables, n + "-mediakit.json"))
         row["check"] = maybe(os.path.join(tables, n + "-check.json"))
         dump = os.path.join(outdir, "images", n + ".bd")
@@ -379,8 +388,8 @@ def main(argv):
         kernel(argv[2], argv[3], argv[4])
     elif len(argv) == 4 and argv[1] == "mediakit":
         mediakit(argv[2], argv[3])
-    elif len(argv) == 6 and argv[1] == "check":
-        return check(argv[2], argv[3], argv[4], argv[5])
+    elif len(argv) >= 6 and argv[1] == "check":
+        return check(argv[2], argv[3], argv[4], argv[5:])
     elif len(argv) == 5 and argv[1] == "redact":
         return redact(argv[2], argv[3], argv[4])
     elif len(argv) == 4 and argv[1] == "records":

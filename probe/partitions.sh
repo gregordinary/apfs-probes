@@ -3,12 +3,12 @@
 #
 # Each row makes a disk image with Apple's own tools: `hdiutil create` with
 # one of the layouts MediaKit offers, `diskutil partitionDisk` over a blank
-# image attached at 512, 2048 or 4096 bytes a block, or `hdiutil makehybrid`.
-# The image is then attached read-only, with nothing mounted, at the block
-# size it was made at, and two readings of its map are kept: the kernel's, as
-# the I/O Registry lists the media it made of the disk and of each partition
-# (tables/NAME-kernel.json), and MediaKit's, as `hdiutil imageinfo` reports it
-# (tables/NAME-mediakit.json).
+# image attached at 512, 1024, 2048 or 4096 bytes a block, or `hdiutil
+# makehybrid`. The image is then attached read-only, with nothing mounted, at
+# each of those four block sizes in turn, and two readings of its map are
+# kept: the kernel's at each block size, as the I/O Registry lists the media it
+# made of the disk and of each partition (tables/NAME-kernel-bBLOCK.json), and
+# MediaKit's, as `hdiutil imageinfo` reports it (tables/NAME-mediakit.json).
 #
 # An image is kept, as images/NAME.bd, only where partitionsutil.py check
 # finds no code in it: no driver partition, no boot code in a sector shaped
@@ -47,12 +47,29 @@ attach_at() {
     fi
 }
 
-# keep NAME IMAGE BLOCK HOW : record the row, read IMAGE's map back at BLOCK
-# bytes a block as the kernel and MediaKit report it, and keep the image if
-# check finds no code in it. HOW says how the image was made. The image is
-# removed after.
+# BLOCKS : the block sizes an image is made at and read back at.
+BLOCKS="512 1024 2048 4096"
+
+# read_at NAME IMAGE BLOCK : the kernel's reading of IMAGE attached at BLOCK
+# bytes a block, as tables/NAME-kernel-bBLOCK.json.
+read_at() {
+    local n=$1-b$3 img=$2 block=$3 dev
+    dev=$(attach_at "$n-read" "$img" "$block" -readonly) || return 1
+    step "$n-ioreg" 60 sh -c 'ioreg -a -l -r -c IOMedia >"$0"' "$WORK/$n-ioreg.plist"
+    step "$n-kernel" 60 "$PY" "$PU" kernel "$WORK/$n-ioreg.plist" "$dev" "$OUT/tables/$1-kernel-b$block.json"
+    step "$n-diskutil-list" 60 diskutil list -plist "$dev"
+    sstep "$n-gpt" 60 gpt -r show -l "$dev"
+    sstep "$n-fdisk" 60 fdisk "$dev"
+    detach "$n-read" "$dev"
+    rm -f "$WORK/$n-ioreg.plist"
+}
+
+# keep NAME IMAGE BLOCK HOW : record the row, read IMAGE's map back as the
+# kernel reads it at each block size and as MediaKit reads it, and keep the
+# image if check finds no code in it. BLOCK is the block size it was made at,
+# and HOW says how. The image is removed after.
 keep() {
-    local n=$1 img=$2 block=$3 how=$4 dev info
+    local n=$1 img=$2 block=$3 how=$4 info b
     printf '%s\t%s\t%s\n' "$n" "$block" "$how" >>"$OUT/rows.tsv"
     info=$n-imageinfo
     step "$info" 60 hdiutil imageinfo -plist -imagekey diskimage-class=CRawDiskImage "$img" || {
@@ -61,17 +78,14 @@ keep() {
     }
     step "$n-mediakit" 60 "$PY" "$PU" mediakit "$OUT/log/$info.out" "$OUT/tables/$n-mediakit.json" ||
         echo '{}' >"$OUT/tables/$n-mediakit.json"
-    if dev=$(attach_at "$n-read" "$img" "$block" -readonly); then
-        step "$n-ioreg" 60 sh -c 'ioreg -a -l -r -c IOMedia >"$0"' "$WORK/$n-ioreg.plist"
-        step "$n-kernel" 60 "$PY" "$PU" kernel "$WORK/$n-ioreg.plist" "$dev" "$OUT/tables/$n-kernel.json"
-        step "$n-diskutil-list" 60 diskutil list -plist "$dev"
-        sstep "$n-gpt" 60 gpt -r show -l "$dev"
-        sstep "$n-fdisk" 60 fdisk "$dev"
-        detach "$n-read" "$dev"
-        rm -f "$WORK/$n-ioreg.plist"
-    fi
-    if step "$n-check" 300 "$PY" "$PU" check "$img" "$OUT/tables/$n-kernel.json" \
-        "$OUT/tables/$n-mediakit.json" "$OUT/tables/$n-check.json"; then
+    for b in $BLOCKS; do
+        read_at "$n" "$img" "$b"
+    done
+    # An image is checked only where the kernel read it at the block size it
+    # was made at, and every reading adds the regions it names.
+    if [ -f "$OUT/tables/$n-kernel-b$block.json" ] &&
+        step "$n-check" 300 "$PY" "$PU" check "$img" "$OUT/tables/$n-mediakit.json" \
+            "$OUT/tables/$n-check.json" "$OUT/tables/$n-kernel-b"*.json; then
         dump "$n" "$img"
     elif step "$n-redact" 120 "$PY" "$PU" redact "$img" "$OUT/tables/$n-check.json" \
         "$WORK/$n-redacted.img"; then
@@ -129,32 +143,39 @@ partition() {
 section diskutil
 # %noformat% leaves a partition with no file system, and "Free Space" leaves
 # a gap. A type between percent signs asks for that type with no file system.
+# MediaKit has no MBR type for %noformat% ("no such partition type"), so an
+# MBR's partitions are given types it names.
 three() {
-    partition "$1-noformat$2" "$3" "$4" %noformat% A 16M "Free Space" gap 8M %noformat% B 16M %noformat% C R
+    case $3 in
+        MBR) partition "$1" "$2" MBR %DOS_FAT_32% A 16M "Free Space" gap 8M %Apple_HFS% B 16M %DOS_FAT_32% C R ;;
+        *) partition "$1" "$2" "$3" %noformat% A 16M "Free Space" gap 8M %noformat% B 16M %noformat% C R ;;
+    esac
 }
-three gpt "" 512 GPT
-three mbr "" 512 MBR
-three apm "" 512 APM
+three gpt-noformat 512 GPT
+three mbr-typed 512 MBR
+three apm-noformat 512 APM
 partition gpt-types 512 GPT %0FC63DAF-8483-4772-8E79-3D69D8477DE4% Linux 16M \
     %EBD0A0A2-B9E5-4433-87C0-68B6B72699C7% Basic R
 partition gpt-volumes 512 GPT JHFS+ Hfs 24M APFS Apfs R
-partition mbr-five 512 MBR %noformat% A 8M %noformat% B 8M %noformat% C 8M %noformat% D 8M %noformat% E R
+partition mbr-five 512 MBR %DOS_FAT_32% A 8M %Apple_HFS% B 8M %DOS_FAT_32% C 8M %Apple_HFS% D 8M \
+    %DOS_FAT_32% E R
 partition mbr-volumes 512 MBR JHFS+ Hfs R
 partition mbr-fat32 512 MBR "MS-DOS FAT32" FAT R
 partition apm-types 512 APM %Apple_UFS% Ufs 16M %Apple_HFSX% Hfsx R
 partition apm-volumes 512 APM JHFS+ Hfs 24M JHFS+ Two R
 
 section blocks
-for block in 2048 4096; do
-    three gpt "-b$block" "$block" GPT
-    three mbr "-b$block" "$block" MBR
-    three apm "-b$block" "$block" APM
+for block in $BLOCKS; do
+    [ "$block" = 512 ] && continue
+    three "gpt-noformat-b$block" "$block" GPT
+    three "mbr-typed-b$block" "$block" MBR
+    three "apm-noformat-b$block" "$block" APM
     partition "apm-volumes-b$block" "$block" APM JHFS+ Hfs 24M JHFS+ Two R
 done
 
 section hybrid
-# A CD image with an HFS volume and an Apple partition map, read at 512 and at
-# 2048 bytes a block. Its one file is this probe's.
+# A CD image with an HFS volume and an Apple partition map. Its one file is
+# this probe's. makehybrid names its output itself where it is not ISO 9660.
 mkdir -p "$WORK/hybrid-src"
 printf 'partitions probe\n' >"$WORK/hybrid-src/probe.txt"
 for kind in hfs-iso hfs; do
@@ -163,14 +184,12 @@ for kind in hfs-iso hfs; do
         hfs-iso) set -- -hfs -iso -joliet ;;
         hfs) set -- -hfs ;;
     esac
-    rm -f "$WORK/$n.iso"
-    step "$n-make" 120 hdiutil makehybrid "$@" -default-volume-name PROBE -o "$WORK/$n.iso" \
+    rm -f "$WORK/$n".*
+    step "$n-make" 120 hdiutil makehybrid "$@" -default-volume-name PROBE -o "$WORK/$n" \
         "$WORK/hybrid-src" || continue
-    for block in 512 2048; do
-        cp "$WORK/$n.iso" "$WORK/$n-b$block.img"
-        keep "$n-b$block" "$WORK/$n-b$block.img" "$block" "hdiutil makehybrid $* of one text file"
-    done
-    rm -f "$WORK/$n.iso"
+    step "$n-made" 30 sh -c 'ls -ld "$0"*' "$WORK/$n"
+    made=$(ls -d "$WORK/$n" "$WORK/$n".* 2>/dev/null | head -1)
+    [ -n "$made" ] && keep "$n" "$made" 2048 "hdiutil makehybrid $* of one text file"
 done
 
 section bootsectors

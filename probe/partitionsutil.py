@@ -3,7 +3,7 @@
 
     partitionsutil.py kernel IOREG.plist DEV OUT.json
     partitionsutil.py mediakit IMAGEINFO.plist OUT.json
-    partitionsutil.py check IMAGE MEDIAKIT.json OUT.json KERNEL.json...
+    partitionsutil.py check IMAGE MEDIAKIT.json OUT.json KERNEL.json [KERNEL.json...]
     partitionsutil.py redact IMAGE CHECK.json OUT-IMAGE
     partitionsutil.py records IMAGE OUT.json
     partitionsutil.py index OUTDIR
@@ -37,8 +37,11 @@ it holds no code a tool wrote into it, so these are each a reason to refuse:
     entry, an APFS container's superblock, or a sector of the shape above
     with no code in it. A FAT or exFAT boot sector is refused by this rule.
 
-The partitions are the regions any reading names: the kernel's at each
-block size it was asked at, and MediaKit's. A refused image's readings are kept with the reasons.
+The partitions are the regions the first KERNEL.json names, the kernel's
+reading at the block size the image was made at, and the ones MediaKit
+names. A reading at another block size can name a region that is no
+partition, such as a GUID partition map's protective record read as an MBR's,
+so the later readings add only the types they name. A refused image's readings are kept with the reasons.
 
 `redact` copies an image that check refused for boot code alone, with the
 first 440 bytes of each sector it named zeroed, and exits 0. Those bytes are
@@ -230,6 +233,7 @@ def opens_cleanly(head):
 
 
 def check(image, mediakit_path, out_path, kernel_paths):
+    # kernel_paths[0] is the reading at the block size the image was made at.
     kerns = []
     for path in kernel_paths:
         with open(path) as f:
@@ -255,7 +259,7 @@ def check(image, mediakit_path, out_path, kernel_paths):
         elif low.startswith("apple_") and low not in APPLE_TYPES:
             reasons.append("Apple partition type %r is not one a disk with no driver carries" % t)
 
-    found = regions(kerns, mk)
+    found = regions(kerns[:1], mk)
     volumes = []
     with open(image, "rb") as f:
         first = f.read(SECTOR)

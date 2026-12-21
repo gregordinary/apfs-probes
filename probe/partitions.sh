@@ -82,10 +82,12 @@ keep() {
         read_at "$n" "$img" "$b"
     done
     # An image is checked only where the kernel read it at the block size it
-    # was made at, and every reading adds the regions it names.
+    # was made at. That reading names the partitions, and every reading the
+    # types.
     if [ -f "$OUT/tables/$n-kernel-b$block.json" ] &&
         step "$n-check" 300 "$PY" "$PU" check "$img" "$OUT/tables/$n-mediakit.json" \
-            "$OUT/tables/$n-check.json" "$OUT/tables/$n-kernel-b"*.json; then
+            "$OUT/tables/$n-check.json" "$OUT/tables/$n-kernel-b$block.json" \
+            "$OUT/tables/$n-kernel-b"*.json; then
         dump "$n" "$img"
     elif step "$n-redact" 120 "$PY" "$PU" redact "$img" "$OUT/tables/$n-check.json" \
         "$WORK/$n-redacted.img"; then

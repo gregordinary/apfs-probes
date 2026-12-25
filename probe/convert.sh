@@ -51,8 +51,6 @@ step brew-install-afsctool 1200 env HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTAL
     brew install afsctool
 step afsctool-version 60 brew list --versions afsctool
 AFSCTOOL=$(command -v afsctool || echo "$(brew --prefix 2>/dev/null)/bin/afsctool")
-# Every EFI driver file the system carries where a converter could find one.
-DRIVERS=$(ls /usr/standalone/i386/*.efi "$RES"/*.efi 2>/dev/null)
 started=$(date '+%Y-%m-%d %H:%M:%S')
 
 # record_volume NAME VDEV OUT.json : mount VDEV read-only and record its entries.
@@ -125,7 +123,7 @@ row() {
         detach "$n-after" "$dev"
     fi
     fsck_store "$n-fsck" "$img"
-    if step "$n-scrub" 300 "$PY" "$VU" scrub "$img" "$d/scrub.json" "$volumes" $DRIVERS; then
+    if step "$n-scrub" 300 "$PY" "$VU" scrub "$img" "$d/scrub.json" "$volumes"; then
         dump "$n" "$img"
         fsck_store "$n-fsck-scrubbed" "$img"
     fi

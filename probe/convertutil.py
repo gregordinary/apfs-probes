@@ -5,7 +5,7 @@ the check a converted image passes before it is kept.
     convertutil.py tree MNT LINKS AFSCTOOL OUT.json
     convertutil.py slice LIST.plist NAME
     convertutil.py compare BEFORE.json AFTER.json OUT.json
-    convertutil.py scrub IMAGE OUT.json VOLUMES [DRIVER...]
+    convertutil.py scrub IMAGE OUT.json VOLUMES
 
 `tree` builds, at the root of an HFS+ volume, files about the sizes the two
 filesystems allocate in, attributes and resource forks, names in several
@@ -17,14 +17,15 @@ path that differs.
 
 `scrub` keeps the boot driver of Apple's that a converted container can hold
 out of the image. The container's superblock names a block whose magic is JSDR,
-which gives the driver's length and the runs of blocks it is kept in; those
-blocks are zeroed, and only their length and SHA-256 recorded. The image may be
-kept, and the command exits 0, only where the scrubbed image then holds no
-executable at the start of any sector, no block of a DRIVER file, no code in
-its first sector, and no volume but the one converted.
+which gives the runs of blocks the driver is kept in; those blocks are zeroed,
+and only where they lie recorded. The image may be kept, and the command exits
+0, only where the scrubbed image then holds no executable at the start of any
+sector, no sector of a driver file the system carries, no code in its first
+sector, and no volume but the one converted. The driver files are Apple's: the
+record says how many were searched for, and nothing else of them.
 """
 
-import hashlib
+import glob
 import json
 import os
 import plistlib
@@ -42,6 +43,9 @@ from fsprobe import text  # noqa: E402
 BLOCK = 4096
 SECTOR = 512
 FORK = b"com.apple.ResourceFork"
+# Every EFI driver file the system carries where a converter could find one.
+DRIVERS = ("/usr/standalone/i386/*.efi",
+           "/System/Library/Filesystems/apfs.fs/Contents/Resources/*.efi")
 
 
 def build(t, links, afsctool):
@@ -151,16 +155,12 @@ def scrub_container(image, start, bs, block_zero):
     block = image.read(bs)
     if block[32:36] != b"JSDR":
         return {"driver": None, "error": "block %d holds no driver description" % at}
-    version, length, count = struct.unpack_from("<III", block, 36)
+    version, _, count = struct.unpack_from("<III", block, 36)
     runs = [struct.unpack_from("<QQ", block, 176 + 16 * i) for i in range(min(count, (bs - 176) // 16))]
-    held = b""
     for first, blocks in runs:
         image.seek(start + first * bs)
-        held += image.read(blocks * bs)
-        image.seek(start + first * bs)
         image.write(bytes(blocks * bs))
-    return {"driver": {"version": version, "length": length, "runs": runs, "described_at": at,
-                       "sha256": hashlib.sha256(held[:length]).hexdigest()}}
+    return {"driver": {"version": version, "runs": runs, "described_at": at}}
 
 
 def executable(data, at):
@@ -198,13 +198,9 @@ def faults(path, volumes, drivers):
     return found
 
 
-def scrub(path, out, volumes, drivers):
-    result = {"containers": [], "driver_files": []}
-    for driver in drivers:
-        with open(driver, "rb") as f:
-            whole = f.read()
-        result["driver_files"].append({"path": driver, "length": len(whole),
-                                       "sha256": hashlib.sha256(whole).hexdigest()})
+def scrub(path, out, volumes):
+    drivers = [f for pattern in DRIVERS for f in sorted(glob.glob(pattern))]
+    result = {"containers": [], "driver_files": len(drivers)}
     with open(path, "r+b") as image:
         for start in starts(image):
             image.seek(start)
@@ -230,8 +226,8 @@ def main(argv):
         print(slice_named(argv[2], argv[3]))
     elif len(argv) == 5 and argv[1] == "compare":
         compare(*argv[2:])
-    elif len(argv) >= 5 and argv[1] == "scrub":
-        return scrub(argv[2], argv[3], int(argv[4]), argv[5:])
+    elif len(argv) == 5 and argv[1] == "scrub":
+        return scrub(argv[2], argv[3], int(argv[4]))
     else:
         sys.exit(__doc__)
     return 0

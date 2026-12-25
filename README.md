@@ -459,7 +459,7 @@ runs past 35 minutes is given its limit by the `minutes` input:
   The volume is recorded, converted in place by `hfs_convert` or by `diskutil
   apfs convert`, and recorded again, and every field that differs is named. A
   boot driver the converter embeds is Apple's, so its blocks are zeroed and
-  only its length and SHA-256 kept, and an image is kept only where a search
+  only where they lie is recorded, and an image is kept only where a search
   then finds no executable in it.
 
 ## What a run keeps

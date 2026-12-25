@@ -442,6 +442,16 @@ runs past 35 minutes is given its limit by the `minutes` input:
   and `newfs_exfat` write over a whole disk, only what their last 66 bytes
   read as, the four records and signature of an MBR, is kept.
   `partitions.json` gathers every row.
+- `checkpoint`: which checkpoint macOS mounts when an object the newest one
+  reaches fails its checksum. The thirteen containers under `checkpoint/` are
+  one container the kernel wrote in four mounts, with one byte inverted in one
+  or two objects of its newest checkpoints: the mapping block, the container
+  superblock, the space manager, the reaper, a free queue, the object map, that
+  map's root, or the volume superblock. `images.json` names what is damaged in
+  each, and `control` has nothing damaged. Each is checked with `fsck_apfs -n
+  -W`, mounted read-only and its files listed and read, then mounted read-write
+  and given one file, and dumped after each. The kernel's own messages say
+  which checkpoint it took.
 
 ## What a run keeps
 
@@ -476,8 +486,9 @@ either form:
 
 Everything in this repository is licensed under MIT (`LICENSE-MIT`) or
 Apache-2.0 (`LICENSE-APACHE`), at your option, the containers under
-`accept/` among it. The files attached to its releases are covered in the
-next section.
+`accept/` among it. The containers under `checkpoint/` were written by macOS,
+and what the next section says of a release's disk images holds for them. The
+files attached to this repository's releases are covered there.
 
 ## Release files
 

@@ -1,0 +1,123 @@
+{
+ "images": [
+  {
+   "content_sha256": "433d49b45959146933683c66a2b83282f8cb8edb7d024887be0011ad28b0326a",
+   "damaged": "nothing",
+   "image_sha256": "6f46694ea348de1773a421a96c0528df3b10a3eacdd7a65a6b399c51b74b12ec",
+   "inverted_bytes": [],
+   "name": "control"
+  },
+  {
+   "content_sha256": "bfa9e6adcbba7bf097c03ded67254c0b693bf4eb56771083bb2ebc5bf125dada",
+   "damaged": "checkpoint 9's mapping block",
+   "image_sha256": "5bbe87add32c0254bdf23f3cc6759ab8375f3bfc6ed23f3ccdb64d0c48f0eff7",
+   "inverted_bytes": [
+    8128
+   ],
+   "name": "map"
+  },
+  {
+   "content_sha256": "8a46ab62a7814118c4fbd513334b9872692c1404276c55c6464d7ccc0f65bab4",
+   "damaged": "checkpoint 9's container superblock",
+   "image_sha256": "b560459dd163bf40405e0b249db706e739a768405b9abbbc494387d965aff8e2",
+   "inverted_bytes": [
+    12224
+   ],
+   "name": "superblock"
+  },
+  {
+   "content_sha256": "0e394d1748e5fd50bc2044df429872e51d411761cb169f26300a00efe87890fe",
+   "damaged": "checkpoint 9's space manager",
+   "image_sha256": "ee474906127de982b92169dec83c6e4035eed8656a5959a800ff71b5d27503d7",
+   "inverted_bytes": [
+    196544
+   ],
+   "name": "spaceman"
+  },
+  {
+   "content_sha256": "726729d0a07021a146e472dcc8285f7ef447cf4edfde9410fdf16afad595aa03",
+   "damaged": "checkpoint 9's reaper",
+   "image_sha256": "37dd27df25cc6d0b0c7a6d674cf9049683865246c3f7f6944428fe16473f4769",
+   "inverted_bytes": [
+    200640
+   ],
+   "name": "reaper"
+  },
+  {
+   "content_sha256": "46b998467c6282b296984648a7554f0dcb8f5124e03600d1d1f91f6644abafe9",
+   "damaged": "the root of a free queue of checkpoint 9",
+   "image_sha256": "1a312d304c413888ba79a3cc1b8d19fd056b3289e8f13a9e4afb0a00cd3ccf16",
+   "inverted_bytes": [
+    204664
+   ],
+   "name": "queue"
+  },
+  {
+   "content_sha256": "0af6e95f818e5d7aaebf864ab7026d6a09af73dee3602c6b153ca8de97500123",
+   "damaged": "checkpoint 9's container object map",
+   "image_sha256": "e98458002dd5d2a696ba108c4c183da1a9906c5911ab205baf4337f6cc57bfdb",
+   "inverted_bytes": [
+    4554688
+   ],
+   "name": "omap"
+  },
+  {
+   "content_sha256": "2b53471ee336fcf75671f457ebf103e8ca8739672b73df7c6a2028b7f2922fac",
+   "damaged": "the root of that map's tree",
+   "image_sha256": "06c5f86eabf8ecd9636f21ddcdd479546b672910acd5427a9c8910cb5d434115",
+   "inverted_bytes": [
+    4558744
+   ],
+   "name": "omap-root"
+  },
+  {
+   "content_sha256": "fc9c773b06d76bc8ac673750cf98a5f207a8d9a27ea91e71119237ee37bcc77d",
+   "damaged": "the volume superblock of checkpoint 9",
+   "image_sha256": "18d7904b068d6365365199a960faf6fea03960f31d1e3d80e1608e726a9fa809",
+   "inverted_bytes": [
+    4550592
+   ],
+   "name": "volume"
+  },
+  {
+   "content_sha256": "fbb86c3b25fb85a3231dc52cdbf41a4114be4dd3a4dd21c71094a2d5cfd1ac7e",
+   "damaged": "9's object map and 8's superblock",
+   "image_sha256": "d695f144b957b1459dbc98f55bd333c4c0c76c3fb9afff91f593d44f12f1c186",
+   "inverted_bytes": [
+    4554688,
+    69568
+   ],
+   "name": "chain"
+  },
+  {
+   "content_sha256": "51f6138694eb96003977833ac60557ecf909adbcce5824a45c5048196345d402",
+   "damaged": "the object maps of 9 and 8",
+   "image_sha256": "a028d5a71d1b57659e7d526c1fcf7e414fbd6a82900af8c3a7547133ffc1a400",
+   "inverted_bytes": [
+    4554688,
+    4542400
+   ],
+   "name": "pair"
+  },
+  {
+   "content_sha256": "349d7692160431435f87e7116d815e756c9c13ac9123ede03afd7e870f1d2748",
+   "damaged": "9's space manager and 8's reaper",
+   "image_sha256": "101fbdf5c9124519ea63aefe2bb85e6bcb2c68f74afd1e6de19a33c3d45f9be6",
+   "inverted_bytes": [
+    196544,
+    184256
+   ],
+   "name": "data-chain"
+  },
+  {
+   "content_sha256": "c0b725b491ca8adf9afe5cf02dddd8264a13299b6333414d97017db4a5995156",
+   "damaged": "checkpoint 8's object map",
+   "image_sha256": "318adb4de278b877515b2e774bceb1fe543bd16c5f4b0186dcda1ee43d383065",
+   "inverted_bytes": [
+    4542400
+   ],
+   "name": "older"
+  }
+ ],
+ "made_from": "a container the kernel wrote in four mounts on macOS 26, its checkpoints 2 to 9 whole, with the content of the files macOS wrote itself zeroed"
+}
